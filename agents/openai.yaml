@@ -1,0 +1,4 @@
+interface:
+  display_name: "Rubik Cross"
+  short_description: "Tìm đến XXX-cross, chọn grip và gợi ý ngón từng bước"
+  default_prompt: "Dùng $rubik-cross cho scramble này. Tìm cross đến XXX-cross trắng và vàng bằng R L U F D r, ghi cách cầm sau inspection, vị trí hai ngón cái và cách hạn chế regrip."

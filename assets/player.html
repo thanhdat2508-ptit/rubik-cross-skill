@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rubik Cross · Luyện inspection</title>
+<style>
+:root{color-scheme:light dark;--ink:#142f39;--base:#eff4f6;--paper:#fff;--line:#d9e4e5;--muted:#406268;--brand:#00776a;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--base:#0a181f;--ink:#eaf2f3;--paper:#152730;--line:#35525b;--muted:#aeccd0;--brand:#6bdfc5;--on:#102422}}
+*{box-sizing:border-box}body{margin:0;padding:clamp(10px,4vw,44px);color:var(--ink);background:var(--base);font:16px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+main{max-width:880px;margin:auto}header{padding-bottom:20px}
+h1{font-size:24px;margin:0 0 8px;letter-spacing:-.6px}
+code{font-size:15px;word-spacing:3px}article{border-radius:22px;background:var(--paper);border:1px solid var(--line);padding:clamp(12px,3vw,26px)}
+.grid{display:grid;grid-template-columns:1fr 1.12fr;gap:18px;align-items:center;margin:18px auto}section{min-width:0}
+canvas{display:block;max-width:100%;width:360px;aspect-ratio:1.08;touch-action:none;cursor:grab;margin:auto}
+button,select{color:var(--ink);background:var(--paper);font:inherit;border:1px solid var(--line);border-radius:11px;min-height:44px;padding:8px 13px;cursor:pointer}
+select{width:100%}button:disabled{opacity:.43;cursor:auto}button:hover:enabled{border-color:var(--brand)}
+.tools{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+[data-play],.seq [aria-current]{background:var(--brand);color:var(--on)}
+.seq{font:600 20px/1.7 ui-monospace,monospace;margin:12px 0}
+.seq span{display:inline-block;padding:1px 5px;border-radius:6px}
+[data-info],[data-cue]{margin:6px 0}
+[data-cue]{color:var(--brand);font-weight:600;min-height:3.2em}
+small,label{color:var(--muted)}label{display:block;margin-bottom:6px}
+[data-hold]{font-weight:600}
+.grips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.grips div{border:1px solid var(--line);padding:7px 12px;border-radius:10px;flex:1;min-width:120px}
+.grips b{display:block;font-size:16px}
+[data-resets]{color:var(--brand);font-weight:600;margin:6px 0}
+[data-regrip]:not(:empty){padding:8px 10px;border-left:3px solid var(--brand);background:var(--base);margin:10px 0}
+[data-cue]{min-height:4.6em}
+[data-toggle]{display:flex;gap:6px;justify-content:center;align-items:center;margin-top:10px}
+[data-toggle] input{width:17px;height:17px;accent-color:var(--brand)}
+.seq span.change{text-decoration:underline;text-underline-offset:5px}
+[data-scr]{overflow-wrap:anywhere}
+footer{font-size:14px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+@media(max-width:690px){.grid{grid-template-columns:1fr;gap:16px}canvas{width:245px}button{padding-inline:10px}.seq{font-size:18px}.grid{margin-block:10px}button[data-play]{min-width:65px}}
+</style>
+</head>
+<body>
+<main id="cross-practice">
+<header><h1>Rubik Cross</h1><small>Scramble với trắng trên, xanh lá trước</small><br><code data-scr></code></header>
+<article>
+<label for="choice">Lời giải</label>
+<select id="choice" data-choice></select>
+<div class="grid">
+<section>
+<canvas role="img" aria-label="Mô phỏng khối Rubik"></canvas>
+<div class="tools">
+<button data-left aria-label="Xoay góc nhìn trái">↶</button>
+<button data-angle>Xem mặt dưới</button>
+<button data-right aria-label="Xoay góc nhìn phải">↷</button>
+</div>
+<label data-toggle><input type="checkbox" data-marker checked> Vị trí ngón cái trái (T) và phải (P)</label>
+</section>
+<section>
+<small>Ngay sau inspection</small>
+<div data-hold></div>
+<div data-firstgrip></div>
+<div data-resets></div>
+<div class="grips">
+<div><small>Ngón cái trái</small><b data-lthumb></b></div>
+<div><small>Ngón cái phải</small><b data-rthumb></b></div>
+</div>
+<div class="seq" data-moves></div>
+<div aria-live="polite"><div data-info></div><div data-regrip></div><div data-cue></div></div>
+<div class="tools">
+<button data-first aria-label="Về đầu">|‹</button>
+<button data-prev aria-label="Bước trước">‹</button>
+<button data-play>Phát</button>
+<button data-next aria-label="Bước sau">›</button>
+<button data-last aria-label="Đến cuối">›|</button>
+</div>
+</section>
+</div>
+<footer>Kéo khối để đổi góc nhìn. r xoay cả hai lớp bên phải. Các màu ban đầu là màu tâm sau inspection. Nước được gạch dưới cần chỉnh tay trước khi xoay. Mỗi lần đổi tư thế một cổ tay giữa hai nước tính là một regrip. Nhấc ngón tạm thời rồi đặt lại cùng mặt không tính. Đây là ước tính để luyện tập.</footer>
+</article>
+</main>
+<script>
+(()=>{
+const data=__CUBE_DATA__;
+const root=document.getElementById('cross-practice');
+const el=k=>root.querySelector('[data-'+k+']');
+const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d');
+const scr=data.scramble;
+el('scr').textContent=scr;
+const names={U:'Trắng',D:'Vàng',L:'Cam',R:'Đỏ',F:'Xanh lá',B:'Xanh dương'};
+const colorNames={W:'trắng',Y:'vàng',R:'đỏ',O:'cam',B:'xanh dương',G:'xanh lá'};
+const rows=data.groups.flatMap(g=>g.solutions);
+const locationName={U:'trên',D:'dưới',F:'trước'};
+const loc=f=>f+' · '+locationName[f];
+const options=data.groups.flatMap(g=>g.solutions.map((v,i)=>[
+  g.goal+' '+colorNames[g.color]+' · '+(i+1)+' · '+v.htm+' nước · '+v.hands.regrips+' regrip'+(v.slots.length?' · '+v.slots.join(' + '):''),
+  v.grip,v.alg,v.slots.join(' ')
+]));
+  const types={U:[0,1,0],D:[0,-1,0],R:[1,0,0],L:[-1,0,0],F:[0,0,1],B:[0,0,-1]};
+  const add=(a,b)=>a.map((x,i)=>x+b[i]), scale=(a,s)=>a.map(x=>x*s);
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const cross=(a,b)=>a.map((x,i)=>a[(i+1)%3]*b[(i+2)%3]-a[(i+2)%3]*b[(i+1)%3]);
+  const turn=(v,axis,angle)=>add(add(scale(v,Math.cos(angle)),scale(cross(v,axis),Math.sin(angle))),scale(axis,dot(axis,v)*(1-Math.cos(angle))));
+  const label=n=>Object.keys(types).find(k=>dot(types[k],n)>.99);
+  const tangent=n=>n[1] ? [0,0,-n[1]] : types.U;
+  const solved=[];
+  for(const [color,n] of Object.entries(types)){
+    let u=tangent(n),r=cross(u,n);
+    for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)
+      solved.push({color,n,p:add(n,add(scale(u,a),scale(r,b)))});
+  }
+  function motion(m){
+    const face=m[0],whole='xyz'.includes(face);
+    const axis=types[({x:'R',y:'U',z:'F'})[face]||face.toUpperCase()];
+    const lo=whole?-1:face==='r'?0:1,hi=1;
+    return {axis,angle:Math.PI/2*(m.endsWith('2')?2:m.endsWith("'")?-1:1),lo,hi};
+  }
+  function move(cube,m){
+    const {axis,angle,lo,hi}=motion(m);
+    const rot=v=>turn(v,axis,angle).map(Math.round);
+    return cube.map(s=>dot(s.p,axis)>=lo&&dot(s.p,axis)<=hi?{p:rot(s.p),n:rot(s.n),color:s.color}:s);
+  }
+  const initial=scr.split(' ').reduce(move,solved);
+  const center=(s,k)=>s.find(t=>dot(t.p,t.p)===1&&dot(t.n,types[k])===1).color;
+  const cases=options.map(([name,grip,alg,slots],id)=>{
+    const states=[grip?grip.split(' ').reduce(move,initial):initial],moves=alg?alg.split(' '):[];
+    for(const m of moves) states.push(move(states.at(-1),m));
+    const d=names[center(states[0],'D')],f=names[center(states[0],'F')];
+    const u=names[center(states[0],'U')],r=names[center(states[0],'R')];
+    el('choice').add(new Option(name,String(id)));
+    return {states,moves,name,grip,alg,d,f,u,r,slots:slots.split(' ').filter(Boolean)};
+  });
+  let index=0,current=cases[0],step=0,theta=-.75,phi=-.57,isPlaying=false;
+  let tween=null,raf=0,timer=0;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const ink={U:'#fcfcf8',D:'#ffda18',L:'#ff831b',R:'#eb303a',F:'#10b56a',B:'#2668e2',base:'#161920'};
+  let paint={};
+  function palette(){
+    const surface=getComputedStyle(root).getPropertyValue('--paper').trim()||'Canvas';
+    for(const [key,color] of Object.entries(ink)){
+      const mix='color-mix(in srgb, '+color+' 96%, '+surface+')';
+      paint[key]=CSS.supports('color',mix)?mix:color;
+    }
+  }
+  palette();
+  function draw(){
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    if(!w||!h)return;
+    const dpr=Math.min(3,window.devicePixelRatio||1);
+    if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+      canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+    }
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,w,h);
+    const camera=[Math.sin(theta)*Math.cos(phi),Math.sin(phi),Math.cos(theta)*Math.cos(phi)];
+    const right=[Math.cos(theta),0,-Math.sin(theta)],down=cross(right,camera);
+    const unit=Math.min(w,h)/5.45;
+    const px=v=>unit*dot(v,right),py=v=>unit*dot(v,down);
+    const frame=tween?.base||current.states[step];
+    const identity=v=>v;
+    const hands=rows[index].hands;
+    const rests=step?hands.steps[step-1].after:hands.initial;
+    const marks=[];
+    const show=el('marker').checked&&!tween;
+    function panel(pos,normal,rot,sticker,size=1){
+      const n=rot(normal);
+      if(dot(n,camera)<.0001)return;
+      const up=tangent(normal),r=rot(cross(up,normal)),dy=rot(scale(up,-1)),p=rot(pos);
+      ctx.save();
+      ctx.transform(px(r),py(r),px(dy),py(dy),w/2+px(p),h/2+py(p));
+      ctx.fillStyle=paint.base;
+      ctx.fillRect(-size/2-.003,-size/2-.003,size+.006,size+.006);
+      if(sticker){
+        if(show && Math.abs(sticker.p[0])===1){
+          const side=Number(sticker.p[0]>0);
+          const face=rests[side],goal=types[face];
+          if(dot(normal,goal)===1 && sticker.p[1]===goal[1] && sticker.p[2]===goal[2])
+             marks.push([w/2+px(p),h/2+py(p),side?'P':'T']);
+        }
+        ctx.fillStyle=paint[sticker.color];
+        ctx.beginPath();ctx.roundRect(-.461,-.461,.922,.922,.102);ctx.fill();
+        if(dot(sticker.p,sticker.p)===1){
+          ctx.fillStyle='BR'.includes(sticker.color)?paint.U:paint.base;
+          ctx.font='600 0.38px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+          ctx.fillText(label(normal),0,.025);
+        }
+      }
+      ctx.restore();
+    }
+    function group([a,b,moving]){
+      const rot=moving?v=>turn(v,tween.axis,tween.angle*tween.progress):identity;
+      if(a>-1)panel(scale(tween.axis,a-.5),scale(tween.axis,-1),rot,null,3);
+      if(b<1)panel(scale(tween.axis,b+.5),tween.axis,rot,null,3);
+      for(const s of frame){
+        if(tween && (dot(s.p,tween.axis)<a||dot(s.p,tween.axis)>b))continue;
+        panel(add(s.p,scale(s.n,.5)),s.n,rot,s);
+      }
+    }
+    if(!tween)group([-1,1,false]);
+    else {
+      const {lo,hi,axis}=tween;
+      const parts=[[lo,hi,true]];
+      if(lo>-1)parts.unshift([-1,lo-1,false]);
+      if(hi<1)parts.push([hi+1,1,false]);
+      if(dot(camera,axis)<0)parts.reverse();
+      parts.forEach(group);
+    }
+    for(const [x,y,text] of marks){
+      ctx.save();
+      const radius=unit*.235;
+      ctx.fillStyle=paint.base;ctx.strokeStyle=paint.U;ctx.lineWidth=1.6;
+      ctx.beginPath();ctx.arc(x,y,radius,0,2*Math.PI);ctx.fill();ctx.stroke();
+      ctx.fillStyle=paint.U;ctx.font='bold '+Math.round(radius*1.2)+'px system-ui';
+      ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,x,y+.6);
+      ctx.restore();
+    }
+    el('angle').textContent=phi>0?'Xem mặt dưới':'Xem từ trên';
+  }
+  function info(){
+    const n=current.moves.length;
+    [...el('moves').children].forEach((t,i)=>{
+      if(i+1===step)t.setAttribute('aria-current','step');
+      else t.removeAttribute('aria-current');
+    });
+    const slots=current.slots,done=step===n;
+    const now=current.states[step],m=current.moves[step-1];
+    const status=done?' · '+rows[index].cross.length+'/4 cạnh'+(slots.length?' · '+slots.join(' + ')+' ✓':''):step?' · '+m:' · Sau inspection';
+    el('info').textContent='Bước '+step+'/'+n+status+' · F '+names[center(now,'F')].toLowerCase()+' · D '+names[center(now,'D')].toLowerCase();
+    const hands=rows[index].hands;
+    const part=hands.steps[step-1];
+    for(let i=0;i<2;i++){
+       const a=part?.before[i]||hands.initial[i],b=part?.after[i]||a;
+       el(i?'rthumb':'lthumb').textContent=a===b?loc(b):a+' → '+loc(b);
+    }
+    const next=hands.steps[step];
+    el('regrip').textContent=part?.reset.length?'Trước nước '+step+' · chỉnh '+part.reset.join(', '):
+       next?.reset.length?'Sắp tới · trước nước '+(step+1)+' chỉnh '+next.reset.join(', '):'';
+    el('cue').textContent=part?part.move+' · '+part.cue:n?('Bắt đầu với '+current.moves[0]+' · '+hands.steps[0].cue):'Đã xong sau inspection';
+    el('play').disabled=!n;
+    el('play').textContent=isPlaying?'Dừng':'Phát';
+    el('next').disabled=el('last').disabled=done;
+    el('prev').disabled=el('first').disabled=!step;
+    canvas.setAttribute('aria-label',current.name+', '+el('info').textContent+', '+el('hold').textContent);
+  }
+  function stop(){
+    isPlaying=false;clearTimeout(timer);cancelAnimationFrame(raf);tween=null;
+  }
+  function choose(i,s){
+    stop();
+    index=i;current=cases[i];step=s;
+    el('choice').value=String(i);
+    const {grip,u,f,r,moves}=current;
+    theta=.65;phi=.54;
+    el('hold').textContent=u+' trên · '+f+' trước · '+r+' phải';
+    const hands=rows[index].hands;
+    el('firstgrip').textContent='Cái trái ở '+hands.initial[0]+' · Cái phải ở '+hands.initial[1];
+    el('resets').textContent=hands.regrips+' regrip ước tính';
+    el('moves').replaceChildren();
+    for(const m of moves){
+      const a=document.createElement('span');a.textContent=m;
+      if(hands.steps[el('moves').children.length].reset.length)a.className='change';
+      if(el('moves').childNodes.length)el('moves').append(' ');
+      el('moves').append(a);
+    }
+    info();draw();
+  }
+  function go(to,auto=false){
+    const before=step;stop();isPlaying=auto;
+    step=Math.max(0,Math.min(current.moves.length,to));info();
+    function finish(){
+      tween=null;draw();
+      if(isPlaying && step<current.moves.length)timer=setTimeout(()=>go(step+1,true),reduced.matches?850:410);
+      else {isPlaying=false;info();}
+    }
+    if(Math.abs(before-step)!==1||reduced.matches){finish();return;}
+    const turn=Math.min(step,before);
+    const m=motion(current.moves[turn]);
+    if(current.moves[turn].endsWith('2')&&rows[index].hands.steps[turn].direction.endsWith("'"))m.angle=-Math.PI;
+    tween={...m,angle:m.angle*Math.sign(step-before),progress:0,base:current.states[before]};
+    const start=performance.now(),duration=Math.abs(m.angle)>2?530:385;
+    function tick(t){
+      const x=Math.max(0,Math.min(1,(t-start)/duration));
+      tween.progress=x*x*(3-2*x);
+      if(x===1)finish();else {draw();raf=requestAnimationFrame(tick);}
+    }
+    raf=requestAnimationFrame(tick);
+  }
+  el('marker').onchange=draw;
+  el('choice').onchange=e=>{const i=Number(e.target.value);choose(i,0);};
+  el('prev').onclick=()=>go(step-1);el('next').onclick=()=>go(step+1);
+  el('first').onclick=()=>go(0);el('last').onclick=()=>go(current.moves.length);
+  el('play').onclick=()=>{
+    if(isPlaying){stop();info();draw();return;}
+    if(step===current.moves.length){
+      step=0;isPlaying=true;info();draw();timer=setTimeout(()=>go(1,true),560);
+    } else go(step+1,true);
+  };
+  el('left').onclick=()=>{theta-=Math.PI/2;draw();};
+  el('right').onclick=()=>{theta+=Math.PI/2;draw();};
+  el('angle').onclick=()=>{
+    const lower=phi>0;
+    const slot=current.slots[0]||'FR';
+    phi=lower?-.74:.54;
+    theta=lower?(slot.includes('L')?-1:1)*(slot.includes('B')?Math.PI-.68:.68):.65;
+    draw();
+  };
+  let drag=null;
+  canvas.onpointerdown=e=>{
+    canvas.setPointerCapture(e.pointerId);
+    drag={x:e.clientX,y:e.clientY,theta,phi,id:e.pointerId};
+  };
+  canvas.onpointermove=e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    theta=drag.theta-(e.clientX-drag.x)*.013;
+    phi=Math.max(-1.53,Math.min(1.53,drag.phi+(e.clientY-drag.y)*.013));
+    draw();
+  };
+  canvas.onlostpointercapture=()=>{drag=null;};
+
+  choose(0,0);
+  new ResizeObserver(draw).observe(canvas);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{palette();draw();});
+})();
+</script>
+</body>
+</html>
